@@ -10,10 +10,10 @@
 
 import React from "react";
 import type { PanelData, MonthPoint } from "@/lib/types";
-import { CHANNELS, CHANNEL_META } from "@/lib/attribution";
+import { CHANNELS, CHANNEL_META, emptySplit, addSplit } from "@/lib/attribution";
 import { eur, eur1, num, delta } from "@/lib/format";
 import { Kpi, Legend } from "./ui";
-import { MonthlyStack, MonthlyWeb, channelLegend } from "./charts";
+import { MonthlyStack, ChannelMix, channelLegend } from "./charts";
 
 const daysInMonth = (key: string) => new Date(parseInt(key.slice(0, 4), 10), parseInt(key.slice(5, 7), 10), 0).getDate();
 
@@ -63,6 +63,9 @@ export function EvolucionView({ data }: { data: PanelData }) {
   const aovD = aovFirst ? delta(aovLast, aovFirst) : null;
 
   const hasChannels = months.some(hasCh);
+  const periodSplit = months.reduce((a, m) => (m.webByChannel ? addSplit(a, m.webByChannel) : a), emptySplit());
+  const periodOrders = months.reduce((a, m) => (m.ordersByChannel ? addSplit(a, m.ordersByChannel) : a), emptySplit());
+  const periodOrdersTotal = months.reduce((a, m) => a + m.webOrders, 0);
 
   return (
     <main>
@@ -100,9 +103,9 @@ export function EvolucionView({ data }: { data: PanelData }) {
           <MonthlyStack months={months} />
         </div>
         <div className="card">
-          <h3>Este año vs año pasado</h3>
-          <div className="cap">Línea gris = mismo mes del año pasado</div>
-          <MonthlyWeb months={months} />
+          <h3>Canales · total del periodo</h3>
+          <div className="cap">Ventas y pedidos web de cada canal en los meses elegidos</div>
+          <ChannelMix split={periodSplit} orders={periodOrders} totalOrders={periodOrdersTotal} />
         </div>
       </section>
 
