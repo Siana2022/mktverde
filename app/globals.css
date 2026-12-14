@@ -79,7 +79,9 @@ rect.seg,path.seg{stroke:var(--surface);stroke-width:1.4}
 .splitbar{height:12px;border-radius:6px;overflow:hidden;display:flex;margin-top:4px}
 .ptable{width:100%;border-collapse:collapse;font-size:13px}
 .ptable td{padding:8px 4px;border-top:1px solid var(--line)} .ptable tr:first-child td{border-top:0}
-.ptable td:last-child{text-align:right;font-weight:600} .ptable .rank{color:var(--faint);width:20px}
+.ptable td:last-child{text-align:right;font-weight:600}
+.ptable.evo{white-space:nowrap}.ptable.evo th{font-size:11px;color:var(--muted);font-weight:500;text-align:right;padding:6px 8px}.ptable.evo th:first-child{text-align:left}
+.ptable.evo td{padding:8px}.ptable.evo td:not(:first-child){text-align:right}.ptable.evo td:last-child{font-weight:400} .ptable .rank{color:var(--faint);width:20px}
 .pill{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;padding:3px 8px;border-radius:20px}
 .pill.g{background:color-mix(in srgb,var(--good) 15%,transparent);color:var(--good)}
 .pill.w{background:color-mix(in srgb,var(--warn) 15%,transparent);color:var(--warn)}

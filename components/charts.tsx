@@ -8,6 +8,7 @@ import { showTT, hideTT } from "./tooltip";
 
 const niceMax = (v: number, step: number) => Math.max(step, Math.ceil(v / step) * step);
 const splitTotal = (s: ChannelSplit) => CHANNELS.reduce((a, c) => a + (s[c] || 0), 0);
+const hasSplit = (s?: ChannelSplit): s is ChannelSplit => Boolean(s && splitTotal(s) > 0);
 export const channelLegend = (): [string, string, string][] => CHANNELS.map((c) => [c, CHANNEL_META[c].varName, CHANNEL_META[c].label]);
 
 // ── Barras mensuales de ventas web (con línea opcional del año pasado) ──
@@ -264,19 +265,21 @@ export function ChannelMix({ split, orders, totalOrders, onPick, active }: {
 // Texto del tooltip de una barra apilada: total y, por canal, ventas y pedidos.
 function stackTT(title: string, total: number, split?: ChannelSplit, orders?: ChannelSplit): string {
   let html = `<b>${title}</b> · <span class="num">${eur(total)}</span>`;
-  if (!split) return html;
+  if (!split || splitTotal(split) <= 0) return html;
   for (const c of CHANNELS) {
     const v = split[c] || 0, n = orders ? orders[c] || 0 : 0;
     if (v <= 0 && n <= 0) continue;
     html += `<br>${CHANNEL_META[c].label}: <span class="num">${eur(v)}</span>${orders ? ` · ${num(n)} ped.` : ""}`;
   }
+  const rest = total - splitTotal(split);
+  if (rest > 0.5) html += `<br>Sin canal (histórico): <span class="num">${eur(rest)}</span>`;
   return html;
 }
 
 // ── Barras mensuales apiladas por canal ──
 export function MonthlyStack({ months }: { months: MonthPoint[] }) {
   const W = 560, H = 240, padL = 44, padB = 26, padT = 10, padR = 8;
-  const tot = (m: MonthPoint) => (m.webByChannel ? splitTotal(m.webByChannel) : m.webTotal);
+  const tot = (m: MonthPoint) => Math.max(m.webTotal, m.webByChannel ? splitTotal(m.webByChannel) : 0);
   const yMax = niceMax(Math.max(...months.map(tot), 1), 10000);
   const bw = (W - padL - padR) / months.length, y = (v: number) => padT + (H - padT - padB) * (1 - v / yMax);
   return (
@@ -287,8 +290,8 @@ export function MonthlyStack({ months }: { months: MonthPoint[] }) {
       ))}
       {months.map((m, i) => {
         const x = padL + bw * i + bw * 0.2, w = bw * 0.6;
-        const split = m.webByChannel;
-        let acc = 0;
+        const split = hasSplit(m.webByChannel) ? m.webByChannel : undefined;
+        let acc = 0; const rest = tot(m) - (split ? splitTotal(split) : 0);
         return (
           <g key={m.key}>
             {split
@@ -300,6 +303,7 @@ export function MonthlyStack({ months }: { months: MonthPoint[] }) {
                 })
               : <rect className="seg" x={x} y={y(m.webTotal)} width={w} height={(H - padT - padB) * m.webTotal / yMax} rx="2" fill="var(--accent)" opacity={0.85}
                   onMouseMove={(e) => showTT(e, `${m.label} · <span class="num">${eur(m.webTotal)}</span>`)} onMouseLeave={hideTT} />}
+            {split && rest > 0.5 && <rect className="seg" x={x} y={y(acc + rest)} width={w} height={(H - padT - padB) * rest / yMax} fill="var(--faint)" opacity={0.6} onMouseMove={(e) => showTT(e, stackTT(m.label, tot(m), m.webByChannel, m.ordersByChannel))} onMouseLeave={hideTT} />}
             <text className="axis" x={x + w / 2} y={H - padB + 14} textAnchor="middle">{m.label}</text>
           </g>
         );
@@ -311,7 +315,7 @@ export function MonthlyStack({ months }: { months: MonthPoint[] }) {
 // ── Barras diarias apiladas por canal ──
 export function DailyStack({ days }: { days: DayPoint[] }) {
   const W = 560, H = 210, padL = 40, padB = 22, padT = 10, padR = 6;
-  const tot = (d: DayPoint) => (d.webByChannel ? splitTotal(d.webByChannel) : d.webTotal);
+  const tot = (d: DayPoint) => Math.max(d.webTotal, d.webByChannel ? splitTotal(d.webByChannel) : 0);
   const yMax = niceMax(Math.max(...days.map(tot), 1), 1000);
   const bw = (W - padL - padR) / Math.max(days.length, 1), y = (v: number) => padT + (H - padT - padB) * (1 - v / yMax);
   return (
@@ -322,7 +326,7 @@ export function DailyStack({ days }: { days: DayPoint[] }) {
       ))}
       {days.map((d, i) => {
         const x = padL + bw * i + bw * 0.14, w = bw * 0.72, dd = dayNum(d.day);
-        const split = d.webByChannel; let acc = 0; const dt = tot(d);
+        const split = hasSplit(d.webByChannel) ? d.webByChannel : undefined; let acc = 0; const dt = tot(d); const rest = dt - (split ? splitTotal(split) : 0);
         return (
           <g key={d.day} onMouseMove={(e) => showTT(e, stackTT(dd, dt, d.webByChannel, d.ordersByChannel))} onMouseLeave={hideTT}>
             {split
@@ -332,6 +336,7 @@ export function DailyStack({ days }: { days: DayPoint[] }) {
                   return <rect className="seg" key={c} x={x} y={yy} width={w} height={Math.max(h, 0.6)} fill={`var(${CHANNEL_META[c].varName})`} />;
                 })
               : <rect className="seg" x={x} y={y(d.webTotal)} width={w} height={(H - padT - padB) * d.webTotal / yMax} fill="var(--accent)" />}
+            {split && rest > 0.5 && <rect className="seg" x={x} y={y(acc + rest)} width={w} height={(H - padT - padB) * rest / yMax} fill="var(--faint)" opacity={0.6} />}
             {Number(dd) % 5 === 0 && <text className="axis" x={x + w / 2} y={H - padB + 13} textAnchor="middle">{dd}</text>}
           </g>
         );
@@ -343,7 +348,7 @@ export function DailyStack({ days }: { days: DayPoint[] }) {
 // ── Barras por hora apiladas por canal (hoy) con marcador "ahora" ──
 export function HourlyStack({ hours, nowHour }: { hours: HourPoint[]; nowHour: number }) {
   const W = 560, H = 220, padL = 40, padB = 22, padT = 10, padR = 6;
-  const tot = (h: HourPoint) => (h.webByChannel ? splitTotal(h.webByChannel) : h.webTotal);
+  const tot = (h: HourPoint) => Math.max(h.webTotal, h.webByChannel ? splitTotal(h.webByChannel) : 0);
   const shown = hours.map((h) => (h.hour <= nowHour ? tot(h) : 0));
   const yMax = niceMax(Math.max(...shown, 1), 50);
   const bw = (W - padL - padR) / 24, y = (v: number) => padT + (H - padT - padB) * (1 - v / yMax);
@@ -356,7 +361,7 @@ export function HourlyStack({ hours, nowHour }: { hours: HourPoint[]; nowHour: n
       ))}
       {hours.map((h) => {
         if (h.hour > nowHour) return h.hour % 3 === 0 ? <text key={h.hour} className="axis" x={xC(h.hour) + w / 2} y={H - padB + 13} textAnchor="middle" opacity={0.5}>{h.hour}</text> : null;
-        const split = h.webByChannel; let acc = 0; const dt = tot(h);
+        const split = hasSplit(h.webByChannel) ? h.webByChannel : undefined; let acc = 0; const dt = tot(h); const rest = dt - (split ? splitTotal(split) : 0);
         return (
           <g key={h.hour} onMouseMove={(e) => showTT(e, stackTT(`${h.hour}:00`, dt, h.webByChannel, h.ordersByChannel))} onMouseLeave={hideTT}>
             {split
@@ -366,6 +371,7 @@ export function HourlyStack({ hours, nowHour }: { hours: HourPoint[]; nowHour: n
                   return <rect className="seg" key={c} x={xC(h.hour)} y={yy} width={w} height={Math.max(hh, 0.6)} fill={`var(${CHANNEL_META[c].varName})`} />;
                 })
               : <rect className="seg" x={xC(h.hour)} y={y(h.webTotal)} width={w} height={(H - padT - padB) * h.webTotal / yMax} fill="var(--accent)" />}
+            {split && rest > 0.5 && <rect className="seg" x={xC(h.hour)} y={y(acc + rest)} width={w} height={(H - padT - padB) * rest / yMax} fill="var(--faint)" opacity={0.6} />}
             {h.hour % 3 === 0 && <text className="axis" x={xC(h.hour) + w / 2} y={H - padB + 13} textAnchor="middle">{h.hour}</text>}
           </g>
         );
