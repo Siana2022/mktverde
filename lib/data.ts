@@ -153,12 +153,12 @@ export async function getRawDataset(): Promise<RawDataset> {
         googleSpend: gm.spend, googleConvValue: gm.convValue, googleConversions: gm.conversions,
         googleClicks: gm.clicks, googleImpressions: gm.impressions,
         metaSpend: mm ? mm.spend : undefined, metaConvValue: mm ? mm.convValue : undefined,
-        webByChannel: m.webByChannel, partial: m.key === monthKey,
+        webByChannel: m.webByChannel, ordersByChannel: m.ordersByChannel, partial: m.key === monthKey,
       };
     });
     const days: DayPoint[] = agg.currentMonthDaily.map((d) => {
       const gm = isEs ? gd(d.day) : EMPTY_G;
-      return { day: d.day, webTotal: d.webTotal, webOrders: d.webOrders, googleSpend: gm.spend, googleConvValue: gm.convValue, webByChannel: d.webByChannel };
+      return { day: d.day, webTotal: d.webTotal, webOrders: d.webOrders, googleSpend: gm.spend, googleConvValue: gm.convValue, webByChannel: d.webByChannel, ordersByChannel: d.ordersByChannel };
     });
     return {
       country: s.country, label: s.label, currency: s.currency, fxToEur: s.fxToEur, webLive: true,

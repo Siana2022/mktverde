@@ -86,8 +86,8 @@ async function fetchOrders(s: StoreConfig, sinceDay: string, untilDay: string): 
 }
 
 export interface ShopifyAggregates {
-  months: Pick<MonthPoint, "key" | "label" | "webTotal" | "webOrders" | "aov" | "webByChannel">[];
-  currentMonthDaily: Pick<DayPoint, "day" | "webTotal" | "webOrders" | "webByChannel">[];
+  months: Pick<MonthPoint, "key" | "label" | "webTotal" | "webOrders" | "aov" | "webByChannel" | "ordersByChannel">[];
+  currentMonthDaily: Pick<DayPoint, "day" | "webTotal" | "webOrders" | "webByChannel" | "ordersByChannel">[];
   todayHourly: HourPoint[];
   topProducts: Product[];
 }
@@ -114,8 +114,8 @@ export async function getShopifyAggregates(
     const sinceDay = `${monthKeys[0]}-01`;
     const orders = await fetchOrders(s, sinceDay, today);
 
-    type Bucket = { total: number; orders: number; ch: ChannelSplit };
-    const bucket = (): Bucket => ({ total: 0, orders: 0, ch: emptySplit() });
+    type Bucket = { total: number; orders: number; ch: ChannelSplit; oc: ChannelSplit };
+    const bucket = (): Bucket => ({ total: 0, orders: 0, ch: emptySplit(), oc: emptySplit() });
     const mAgg = new Map<string, Bucket>();
     const dAgg = new Map<string, Bucket>();
     const hAgg = new Map<number, Bucket>();
@@ -126,10 +126,10 @@ export async function getShopifyAggregates(
       const channel = classifyOrder(o.customAttributes || []);
       const { ymd, month, hour } = partsInTz(o.createdAt, tz);
       const m = mAgg.get(month) || bucket();
-      m.total += amount; m.orders += 1; m.ch[channel] += amount; mAgg.set(month, m);
+      m.total += amount; m.orders += 1; m.ch[channel] += amount; m.oc[channel] += 1; mAgg.set(month, m);
       if (month === currentMonthKey) {
         const d = dAgg.get(ymd) || bucket();
-        d.total += amount; d.orders += 1; d.ch[channel] += amount; dAgg.set(ymd, d);
+        d.total += amount; d.orders += 1; d.ch[channel] += amount; d.oc[channel] += 1; dAgg.set(ymd, d);
         for (const li of o.lineItems.nodes) {
           const pv = pAgg.get(li.title) || { sales: 0, orders: 0 };
           pv.sales += (parseFloat(li.originalTotalSet.shopMoney.amount) || 0) * fx;
@@ -138,18 +138,18 @@ export async function getShopifyAggregates(
       }
       if (ymd === today) {
         const h = hAgg.get(hour) || bucket();
-        h.total += amount; h.orders += 1; h.ch[channel] += amount; hAgg.set(hour, h);
+        h.total += amount; h.orders += 1; h.ch[channel] += amount; h.oc[channel] += 1; hAgg.set(hour, h);
       }
     }
 
     const months = monthKeys.map((key) => {
       const a = mAgg.get(key) || bucket();
-      return { key, label: monthKeyToLabel(key), webTotal: a.total, webOrders: a.orders, aov: a.orders ? a.total / a.orders : 0, webByChannel: a.ch };
+      return { key, label: monthKeyToLabel(key), webTotal: a.total, webOrders: a.orders, aov: a.orders ? a.total / a.orders : 0, webByChannel: a.ch, ordersByChannel: a.oc };
     });
-    const currentMonthDaily = [...dAgg.entries()].sort().map(([day, a]) => ({ day, webTotal: a.total, webOrders: a.orders, webByChannel: a.ch }));
+    const currentMonthDaily = [...dAgg.entries()].sort().map(([day, a]) => ({ day, webTotal: a.total, webOrders: a.orders, webByChannel: a.ch, ordersByChannel: a.oc }));
     const todayHourly: HourPoint[] = Array.from({ length: 24 }, (_, hour) => {
       const a = hAgg.get(hour) || bucket();
-      return { hour, webTotal: a.total, webOrders: a.orders, webByChannel: a.ch };
+      return { hour, webTotal: a.total, webOrders: a.orders, webByChannel: a.ch, ordersByChannel: a.oc };
     });
     const topProducts = [...pAgg.entries()]
       .map(([title, a]) => ({ title, sales: a.sales, orders: a.orders }))

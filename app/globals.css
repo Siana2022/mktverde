@@ -62,6 +62,10 @@ main{padding-block:18px 40px;display:flex;flex-direction:column;gap:16px}
 .chbar{height:100%;border-radius:5px}
 .chval{width:130px;flex:none;text-align:right;font-size:12.5px}
 .chval b{font-weight:600}.chval span{color:var(--faint);margin-left:5px}
+.chord{width:64px;flex:none;text-align:right;font-size:12.5px}
+.chord b{font-weight:600}
+.chhead{padding-bottom:4px}.chhead>div{font-size:11px;color:var(--muted);font-weight:500}
+button.chrow.pick+.chrow,.chhead+button.chrow.pick{border-top:1px solid var(--line)}
 svg{display:block;width:100%;height:auto;overflow:visible}
 .axis{fill:var(--faint);font-size:10.5px} .gl{stroke:var(--line);stroke-width:1}
 .seg{transition:opacity .12s}.seg:hover{opacity:.82}

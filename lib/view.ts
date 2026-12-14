@@ -35,13 +35,14 @@ function addMonth(acc: MonthPoint, m: MonthPoint) {
   if (m.tercerosTotal !== undefined) acc.tercerosTotal = (acc.tercerosTotal || 0) + m.tercerosTotal;
   if (m.tercerosOrders !== undefined) acc.tercerosOrders = (acc.tercerosOrders || 0) + m.tercerosOrders;
   if (m.webByChannel) acc.webByChannel = addSplit(acc.webByChannel || emptySplit(), m.webByChannel);
+  if (m.ordersByChannel) acc.ordersByChannel = addSplit(acc.ordersByChannel || emptySplit(), m.ordersByChannel);
 }
 
 function blankMonth(key: string, label: string, partial: boolean): MonthPoint {
   return {
     key, label, webTotal: 0, webGross: 0, webNet: 0, webOrders: 0, aov: 0,
     googleSpend: 0, googleConvValue: 0, googleConversions: 0, googleClicks: 0, googleImpressions: 0,
-    webByChannel: emptySplit(), partial,
+    webByChannel: emptySplit(), ordersByChannel: emptySplit(), partial,
   };
 }
 
@@ -88,9 +89,10 @@ export function buildView(raw: RawDataset, sel: Selection): PanelData {
   for (const b of blocks) {
     for (const d of b.days) {
       if (!inDayRange(d.day)) continue;
-      const acc = dMap.get(d.day) || { day: d.day, webTotal: 0, webOrders: 0, googleSpend: 0, googleConvValue: 0, webByChannel: emptySplit() };
+      const acc = dMap.get(d.day) || { day: d.day, webTotal: 0, webOrders: 0, googleSpend: 0, googleConvValue: 0, webByChannel: emptySplit(), ordersByChannel: emptySplit() };
       acc.webTotal += d.webTotal; acc.webOrders += d.webOrders; acc.googleSpend += d.googleSpend; acc.googleConvValue += d.googleConvValue;
       if (d.webByChannel) acc.webByChannel = addSplit(acc.webByChannel as ChannelSplit, d.webByChannel);
+      if (d.ordersByChannel) acc.ordersByChannel = addSplit(acc.ordersByChannel as ChannelSplit, d.ordersByChannel);
       dMap.set(d.day, acc);
     }
   }
@@ -119,12 +121,13 @@ export function buildView(raw: RawDataset, sel: Selection): PanelData {
   const todayPrev = histDayMap.get(yearAgo(raw.today));
 
   // ── Horario (hoy) ──
-  const todayHourly: HourPoint[] = Array.from({ length: 24 }, (_, hour) => ({ hour, webTotal: 0, webOrders: 0, webByChannel: emptySplit() }));
+  const todayHourly: HourPoint[] = Array.from({ length: 24 }, (_, hour) => ({ hour, webTotal: 0, webOrders: 0, webByChannel: emptySplit(), ordersByChannel: emptySplit() }));
   for (const b of blocks) {
     for (const h of b.todayHourly) {
       const acc = todayHourly[h.hour];
       acc.webTotal += h.webTotal; acc.webOrders += h.webOrders;
       if (h.webByChannel) acc.webByChannel = addSplit(acc.webByChannel as ChannelSplit, h.webByChannel);
+      if (h.ordersByChannel) acc.ordersByChannel = addSplit(acc.ordersByChannel as ChannelSplit, h.ordersByChannel);
     }
   }
 

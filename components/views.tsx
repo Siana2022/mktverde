@@ -21,6 +21,7 @@ function periodAgg(d: PanelData): MonthPoint {
     key: "range", label: "", webTotal: 0, webGross: 0, webNet: 0, webOrders: 0, aov: 0,
     googleSpend: 0, googleConvValue: 0, googleConversions: 0, googleClicks: 0, googleImpressions: 0,
     webByChannel: emptySplit(),
+    ordersByChannel: emptySplit(),
   };
   let meta = false, amazon = false, terceros = false, prev = false;
   for (const m of d.months) {
@@ -32,6 +33,7 @@ function periodAgg(d: PanelData): MonthPoint {
     if (m.tercerosTotal !== undefined) { terceros = true; acc.tercerosTotal = (acc.tercerosTotal || 0) + m.tercerosTotal; acc.tercerosOrders = (acc.tercerosOrders || 0) + (m.tercerosOrders || 0); }
     if (m.prevYearWebTotal !== undefined) { prev = true; acc.prevYearWebTotal = (acc.prevYearWebTotal || 0) + m.prevYearWebTotal; acc.prevYearWebOrders = (acc.prevYearWebOrders || 0) + (m.prevYearWebOrders || 0); }
     if (m.webByChannel) acc.webByChannel = addSplit(acc.webByChannel as NonNullable<MonthPoint["webByChannel"]>, m.webByChannel);
+    if (m.ordersByChannel) acc.ordersByChannel = addSplit(acc.ordersByChannel as NonNullable<MonthPoint["ordersByChannel"]>, m.ordersByChannel);
   }
   acc.aov = acc.webOrders ? acc.webTotal / acc.webOrders : 0;
   acc.partial = d.months.some((m) => m.partial);
@@ -136,9 +138,9 @@ export function WebView({ data }: { data: PanelData }) {
           <DailyStack days={data.currentMonthDaily} />
         </div>
         <div className="card">
-          <h3>Mezcla de canales · {periodLabel(data)}</h3>
+          <h3>Ventas y pedidos por canal · {periodLabel(data)}</h3>
           <div className="cap">Pincha un canal para ver inversión vs ventas y crecimiento</div>
-          <ChannelMix split={split} onPick={(c) => setChannel((p) => (p === c ? null : c))} active={channel} />
+          <ChannelMix split={split} orders={m.ordersByChannel} totalOrders={m.webOrders} onPick={(c) => setChannel((p) => (p === c ? null : c))} active={channel} />
           <div className="note" style={{ marginTop: 12 }}>
             <span>✓</span>
             <span>Reparto real a partir de los parámetros de campaña (gclid/fbclid, utm_*) capturados en cada pedido.</span>
@@ -213,6 +215,8 @@ export function IntradiaView({ data }: { data: PanelData }) {
   const hoyPed = upto.reduce((a, h) => a + h.webOrders, 0);
   const best = upto.reduce((b, h) => (h.webTotal > b.webTotal ? h : b), { hour: 0, webTotal: 0, webOrders: 0 });
   const ticket = hoyPed ? hoyTot / hoyPed : 0;
+  const hoySplit = upto.reduce((a, h) => (h.webByChannel ? addSplit(a, h.webByChannel) : a), emptySplit());
+  const hoyOrders = upto.reduce((a, h) => (h.ordersByChannel ? addSplit(a, h.ordersByChannel) : a), emptySplit());
   const prevDay = data.todayPrevYearTotal; // mismo día del año pasado (día completo)
   const paceHtml = prevDay
     ? `corte ${String(data.nowHour).padStart(2, "0")}:00 · <span class="${hoyTot >= prevDay ? "up" : ""}">${Math.round((hoyTot / (prevDay || 1)) * 100)}% del año pasado</span>`
@@ -252,6 +256,13 @@ export function IntradiaView({ data }: { data: PanelData }) {
               </span>
             </div>
           </div>
+        </div>
+      </section>
+      <section>
+        <div className="card">
+          <h3>Ventas y pedidos por canal · hoy</h3>
+          <div className="cap">Acumulado hasta las {String(data.nowHour).padStart(2, "0")}:00</div>
+          <ChannelMix split={hoySplit} orders={hoyOrders} totalOrders={hoyPed} />
         </div>
       </section>
     </main>

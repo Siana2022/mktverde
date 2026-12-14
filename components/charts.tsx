@@ -3,7 +3,7 @@
 import React from "react";
 import type { MonthPoint, DayPoint, HourPoint } from "@/lib/types";
 import { CHANNELS, CHANNEL_META, type Channel, type ChannelSplit } from "@/lib/attribution";
-import { eur, roas as fmtRoas, dayNum } from "@/lib/format";
+import { eur, num, roas as fmtRoas, dayNum } from "@/lib/format";
 import { showTT, hideTT } from "./tooltip";
 
 const niceMax = (v: number, step: number) => Math.max(step, Math.ceil(v / step) * step);
@@ -213,19 +213,36 @@ export function Donut({ web, amazon, label }: { web: number; amazon: number | nu
 
 // ── Mezcla por canal (barras horizontales desde un ChannelSplit) ──
 // Si se pasa `onPick`, cada fila es clicable (abre el detalle del canal).
-export function ChannelMix({ split, onPick, active }: { split: ChannelSplit; onPick?: (c: Channel) => void; active?: Channel | null }) {
+export function ChannelMix({ split, orders, totalOrders, onPick, active }: {
+  split: ChannelSplit;
+  orders?: ChannelSplit; // nº de pedidos por canal (si se pasa, se muestra una columna más)
+  totalOrders?: number; // pedidos totales del periodo, para avisar de los que no tienen canal
+  onPick?: (c: Channel) => void;
+  active?: Channel | null;
+}) {
   const total = splitTotal(split) || 1;
-  const rows = CHANNELS.map((c) => ({ c, label: CHANNEL_META[c].label, color: `var(${CHANNEL_META[c].varName})`, value: split[c] || 0 }))
-    .sort((a, b) => b.value - a.value);
+  const rows = CHANNELS.map((c) => ({ c, label: CHANNEL_META[c].label, color: `var(${CHANNEL_META[c].varName})`, value: split[c] || 0, n: orders ? orders[c] || 0 : 0 }))
+    .sort((a, b) => b.value - a.value || b.n - a.n);
   const max = Math.max(...rows.map((r) => r.value), 1);
+  const withChannel = orders ? splitTotal(orders) : 0;
+  const sinCanal = orders && totalOrders !== undefined ? Math.max(totalOrders - withChannel, 0) : 0;
   return (
     <div>
+      {orders && (
+        <div className="chrow chhead" aria-hidden>
+          <div className="chname">Canal</div>
+          <div className="chbarwrap" style={{ background: "transparent" }} />
+          <div className="chval">Ventas</div>
+          <div className="chord">Pedidos</div>
+        </div>
+      )}
       {rows.map((r) => {
         const inner = (
           <>
             <div className="chname"><span className="sw" style={{ background: r.color }} />{r.label}</div>
             <div className="chbarwrap"><div className="chbar" style={{ width: (r.value / max) * 100 + "%", background: r.color }} /></div>
             <div className="chval num"><b>{eur(r.value)}</b><span>{Math.round((r.value / total) * 100)}%</span></div>
+            {orders && <div className="chord num"><b>{num(r.n)}</b></div>}
           </>
         );
         if (!onPick) return <div className="chrow" key={r.c}>{inner}</div>;
@@ -235,8 +252,25 @@ export function ChannelMix({ split, onPick, active }: { split: ChannelSplit; onP
           </button>
         );
       })}
+      {orders && sinCanal > 0 && (
+        <div className="cap" style={{ marginTop: 8 }}>
+          + {num(sinCanal)} pedidos sin canal: vienen del histórico cargado a mano, que no guarda el canal (Shopify solo da el detalle de los últimos ~60 días).
+        </div>
+      )}
     </div>
   );
+}
+
+// Texto del tooltip de una barra apilada: total y, por canal, ventas y pedidos.
+function stackTT(title: string, total: number, split?: ChannelSplit, orders?: ChannelSplit): string {
+  let html = `<b>${title}</b> · <span class="num">${eur(total)}</span>`;
+  if (!split) return html;
+  for (const c of CHANNELS) {
+    const v = split[c] || 0, n = orders ? orders[c] || 0 : 0;
+    if (v <= 0 && n <= 0) continue;
+    html += `<br>${CHANNEL_META[c].label}: <span class="num">${eur(v)}</span>${orders ? ` · ${num(n)} ped.` : ""}`;
+  }
+  return html;
 }
 
 // ── Barras mensuales apiladas por canal ──
@@ -262,7 +296,7 @@ export function MonthlyStack({ months }: { months: MonthPoint[] }) {
                   const v = split[c] || 0; if (v <= 0) return null;
                   const h = (H - padT - padB) * v / yMax, yy = y(acc + v); acc += v;
                   return <rect className="seg" key={c} x={x} y={yy} width={w} height={h} fill={`var(${CHANNEL_META[c].varName})`}
-                    onMouseMove={(e) => showTT(e, `${m.label} · ${CHANNEL_META[c].label} <span class="num">${eur(v)}</span>`)} onMouseLeave={hideTT} />;
+                    onMouseMove={(e) => showTT(e, stackTT(m.label, tot(m), m.webByChannel, m.ordersByChannel))} onMouseLeave={hideTT} />;
                 })
               : <rect className="seg" x={x} y={y(m.webTotal)} width={w} height={(H - padT - padB) * m.webTotal / yMax} rx="2" fill="var(--accent)" opacity={0.85}
                   onMouseMove={(e) => showTT(e, `${m.label} · <span class="num">${eur(m.webTotal)}</span>`)} onMouseLeave={hideTT} />}
@@ -290,7 +324,7 @@ export function DailyStack({ days }: { days: DayPoint[] }) {
         const x = padL + bw * i + bw * 0.14, w = bw * 0.72, dd = dayNum(d.day);
         const split = d.webByChannel; let acc = 0; const dt = tot(d);
         return (
-          <g key={d.day} onMouseMove={(e) => showTT(e, `${dd} · <span class="num">${eur(dt)}</span>`)} onMouseLeave={hideTT}>
+          <g key={d.day} onMouseMove={(e) => showTT(e, stackTT(dd, dt, d.webByChannel, d.ordersByChannel))} onMouseLeave={hideTT}>
             {split
               ? CHANNELS.map((c) => {
                   const v = split[c] || 0; if (v <= 0) return null;
@@ -324,7 +358,7 @@ export function HourlyStack({ hours, nowHour }: { hours: HourPoint[]; nowHour: n
         if (h.hour > nowHour) return h.hour % 3 === 0 ? <text key={h.hour} className="axis" x={xC(h.hour) + w / 2} y={H - padB + 13} textAnchor="middle" opacity={0.5}>{h.hour}</text> : null;
         const split = h.webByChannel; let acc = 0; const dt = tot(h);
         return (
-          <g key={h.hour} onMouseMove={(e) => showTT(e, `${h.hour}:00 · <span class="num">${eur(dt)}</span>`)} onMouseLeave={hideTT}>
+          <g key={h.hour} onMouseMove={(e) => showTT(e, stackTT(`${h.hour}:00`, dt, h.webByChannel, h.ordersByChannel))} onMouseLeave={hideTT}>
             {split
               ? CHANNELS.map((c) => {
                   const v = split[c] || 0; if (v <= 0) return null;

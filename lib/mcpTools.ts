@@ -8,7 +8,7 @@ const round = (n: number) => Math.round(n * 100) / 100;
 const roasOf = (m: { googleSpend: number; googleConvValue: number }) =>
   m.googleSpend ? round(m.googleConvValue / m.googleSpend) : 0;
 
-function splitRows(split: ChannelSplit | undefined) {
+function splitRows(split: ChannelSplit | undefined, orders?: ChannelSplit) {
   if (!split) return null;
   const total = CHANNELS.reduce((a, c) => a + (split[c] || 0), 0) || 1;
   return CHANNELS.map((c) => ({
@@ -16,6 +16,7 @@ function splitRows(split: ChannelSplit | undefined) {
     etiqueta: CHANNEL_META[c].label,
     ventas_eur: round(split[c] || 0),
     porcentaje: round(((split[c] || 0) / total) * 100),
+    ...(orders ? { pedidos: orders[c] || 0 } : {}),
   })).sort((a, b) => b.ventas_eur - a.ventas_eur);
 }
 
@@ -40,7 +41,7 @@ function monthSummary(m: MonthPoint) {
             valor_atribuido_meta_eur: round(m.metaConvValue || 0),
             roas: m.metaSpend ? round((m.metaConvValue || 0) / m.metaSpend) : 0,
           },
-    ventas_por_canal: splitRows(m.webByChannel),
+    ventas_por_canal: splitRows(m.webByChannel, m.ordersByChannel),
   };
 }
 
@@ -81,7 +82,7 @@ function diarias(d: PanelData) {
       ventas_web_eur: round(x.webTotal),
       pedidos: x.webOrders,
       google_inversion_eur: round(x.googleSpend),
-      ventas_por_canal: splitRows(x.webByChannel),
+      ventas_por_canal: splitRows(x.webByChannel, x.ordersByChannel),
     })),
   };
 }
@@ -94,7 +95,7 @@ function intradia(d: PanelData) {
     corte_hora: d.nowHour,
     facturado_hoy_eur: round(upto.reduce((a, h) => a + h.webTotal, 0)),
     pedidos_hoy: upto.reduce((a, h) => a + h.webOrders, 0),
-    por_hora: d.todayHourly.map((h) => ({ hora: h.hour, ventas_web_eur: round(h.webTotal), pedidos: h.webOrders, ventas_por_canal: splitRows(h.webByChannel) })),
+    por_hora: d.todayHourly.map((h) => ({ hora: h.hour, ventas_web_eur: round(h.webTotal), pedidos: h.webOrders, ventas_por_canal: splitRows(h.webByChannel, h.ordersByChannel) })),
   };
 }
 

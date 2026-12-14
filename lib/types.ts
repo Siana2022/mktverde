@@ -39,6 +39,7 @@ export interface MonthPoint {
   tercerosTotal?: number;
   tercerosOrders?: number;
   webByChannel?: ChannelSplit; // ventas web repartidas por canal (atribución propia)
+  ordersByChannel?: ChannelSplit; // nº de pedidos web por canal (misma atribución)
   partial?: boolean; // mes en curso, incompleto
   // Comparativa interanual (mismo mes del año pasado). undefined = sin histórico.
   prevYearWebTotal?: number;
@@ -54,6 +55,7 @@ export interface DayPoint {
   amazonTotal?: number;
   tercerosTotal?: number;
   webByChannel?: ChannelSplit;
+  ordersByChannel?: ChannelSplit;
   // Comparativa interanual diaria (mismo día del año pasado).
   prevYearWebTotal?: number;
   prevYearWebOrders?: number;
@@ -64,6 +66,7 @@ export interface HourPoint {
   webTotal: number;
   webOrders: number;
   webByChannel?: ChannelSplit;
+  ordersByChannel?: ChannelSplit;
 }
 
 export interface Product {
